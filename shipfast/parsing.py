@@ -21,7 +21,7 @@ def _is_empty(value) -> bool:
 
 def _check_grouping(int_part: str, sep: str) -> None:
     """Integer part written with a thousands separator: 1-3 digits, then groups of exactly 3."""
-    if not re.fullmatch(rf"\d{{1,3}}(?:{re.escape(sep)}\d{{3}})+", int_part):
+    if not re.fullmatch(rf"[0-9]{{1,3}}(?:{re.escape(sep)}[0-9]{{3}})+", int_part):
         raise ValueError(f"bad thousands grouping: {int_part!r}")
 
 
@@ -54,7 +54,7 @@ def parse_amount(value) -> Decimal | None:
     negative = s.startswith("-")
     if negative:
         s = s[1:]
-    if not s or not re.fullmatch(r"[\d.,]+", s) or not s[0].isdigit():
+    if not s or not re.fullmatch(r"[0-9.,]+", s) or not s[0].isdigit():
         raise ValueError(f"invalid amount: {value!r}")
 
     has_dot, has_comma = "." in s, "," in s
@@ -62,14 +62,14 @@ def parse_amount(value) -> Decimal | None:
         dec = "." if s.rfind(".") > s.rfind(",") else ","
         thou = "," if dec == "." else "."
         int_part, _, frac = s.rpartition(dec)
-        if dec in int_part or not re.fullmatch(r"\d{1,2}", frac):
+        if dec in int_part or not re.fullmatch(r"[0-9]{1,2}", frac):
             raise ValueError(f"invalid amount: {value!r}")
         _check_grouping(int_part, thou)
         number = int_part.replace(thou, "") + "." + frac
     elif has_dot or has_comma:
         sep = "." if has_dot else ","
         parts = s.split(sep)
-        if len(parts) == 2 and re.fullmatch(r"\d{1,2}", parts[1]):
+        if len(parts) == 2 and re.fullmatch(r"[0-9]{1,2}", parts[1]):
             number = parts[0] + "." + parts[1]  # decimal separator
         elif len(parts) > 2 or len(parts[1]) == 3:
             _check_grouping(s, sep)  # thousands separator
@@ -84,9 +84,9 @@ def parse_amount(value) -> Decimal | None:
 
 
 _DT_ISO = re.compile(
-    r"(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?(Z|[+-]\d{2}:?\d{2})?", re.IGNORECASE)
-_DT_DMY = re.compile(r"(\d{2})\.(\d{2})\.(\d{4}) (\d{2}):(\d{2})(?::(\d{2}))?")
-_DT_MDY = re.compile(r"(\d{2})/(\d{2})/(\d{4}) (\d{2}):(\d{2})(?::(\d{2}))?")
+    r"([0-9]{4})-([0-9]{2})-([0-9]{2})[ T]([0-9]{2}):([0-9]{2})(?::([0-9]{2}))?(Z|[+-][0-9]{2}:?[0-9]{2})?", re.IGNORECASE)
+_DT_DMY = re.compile(r"([0-9]{2})\.([0-9]{2})\.([0-9]{4}) ([0-9]{2}):([0-9]{2})(?::([0-9]{2}))?")
+_DT_MDY = re.compile(r"([0-9]{2})/([0-9]{2})/([0-9]{4}) ([0-9]{2}):([0-9]{2})(?::([0-9]{2}))?")
 
 
 def _to_tashkent(aware: dt.datetime) -> dt.datetime:
@@ -116,7 +116,7 @@ def parse_datetime(value) -> dt.datetime | None:
     if not s:
         return None
 
-    if re.fullmatch(r"\d{9,11}", s):
+    if re.fullmatch(r"[0-9]{9,11}", s):
         return _to_tashkent(dt.datetime.fromtimestamp(int(s), tz=dt.timezone.utc))
 
     if m := _DT_ISO.fullmatch(s):
@@ -145,18 +145,18 @@ def parse_date(value) -> dt.date | None:
     s = value.strip()
     if not s:
         return None
-    if m := re.fullmatch(r"(\d{4})-(\d{2})-(\d{2})", s):
+    if m := re.fullmatch(r"([0-9]{4})-([0-9]{2})-([0-9]{2})", s):
         y, mo, d = m.groups()
-    elif m := re.fullmatch(r"(\d{2})\.(\d{2})\.(\d{4})", s):
+    elif m := re.fullmatch(r"([0-9]{2})\.([0-9]{2})\.([0-9]{4})", s):
         d, mo, y = m.groups()
-    elif m := re.fullmatch(r"(\d{2})/(\d{2})/(\d{4})", s):
+    elif m := re.fullmatch(r"([0-9]{2})/([0-9]{2})/([0-9]{4})", s):
         mo, d, y = m.groups()
     else:
         raise ValueError(f"invalid date: {value!r}")
     return dt.date(int(y), int(mo), int(d))  # raises ValueError for impossible dates
 
 
-_WEIGHT = re.compile(r"(-?\d+(?:[.,]\d+)?)\s*(kg|g)?", re.IGNORECASE)
+_WEIGHT = re.compile(r"(-?[0-9]+(?:[.,][0-9]+)?)\s*(kg|g)?", re.IGNORECASE)
 
 
 def parse_weight(value) -> float | None:

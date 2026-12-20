@@ -101,3 +101,14 @@ def test_against_mock_server(server):
     with pytest.raises(ApiError) as err:
         ApiClient(url, "wrong", sleep=waits.append).get_json("/rates", {"date": "2026-11-03"})
     assert err.value.status == 401
+
+
+def test_cached_fallback_never_goes_more_than_7_days_back(monkeypatch):
+    calls = fake_get(monkeypatch, [FakeResponse(404)] * 7 + [FakeResponse(200, {"rates": {"UZS": 1}})]
+                     + [FakeResponse(404)])
+    c, _ = client()
+    assert c.get_rates(dt.date(2026, 11, 15)) == {"UZS": 1}     # 11-15 .. 11-09 empty, 11-08 has rates
+    with pytest.raises(ApiError):
+        c.get_rates(dt.date(2026, 11, 16))                       # would be 8 days back
+    assert c.get_rates(dt.date(2026, 11, 12)) == {"UZS": 1}     # still cached, no request
+    assert len(calls) == 9

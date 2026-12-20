@@ -78,10 +78,6 @@ def main(argv=None) -> int:
     # 4. Customers (T7).
     customers = client.get_all_customers()
 
-    # 5. Optional load into PostgreSQL (T9).
-    if a.dsn:
-        load_shipments(clean, a.dsn)
-
     write_csv(clean, out / "clean_shipments.csv", {
         "created_at": fmt_datetime, "updated_at": fmt_datetime, "promised_date": fmt_date,
         "weight_kg": fmt_number(3), "cost": fmt_number(2),
@@ -104,6 +100,13 @@ def main(argv=None) -> int:
     }
     (out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(summary))
+
+    # 5. Optional load into PostgreSQL (T9), after the files are safely written.
+    if a.dsn:
+        try:
+            load_shipments(clean, a.dsn)
+        except Exception as err:  # noqa: BLE001 - report it, but keep the outputs and exit code 0
+            print(f"warning: PostgreSQL load failed: {err}", file=sys.stderr)
     return 0
 
 

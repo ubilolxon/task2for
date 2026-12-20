@@ -47,7 +47,7 @@ class ApiClient:
         self.max_retries = max_retries
         self.backoff = backoff
         self.sleep = sleep
-        self._rates_cache: dict[dt.date, dict] = {}
+        self._rates_cache: dict[dt.date, tuple[dt.date, dict]] = {}  # day -> (source day, rates)
 
     def _url(self, path: str) -> str:
         if not path.startswith("/"):
@@ -81,15 +81,20 @@ class ApiClient:
     def get_rates(self, day: dt.date) -> dict:
         """Rates for `day` (or the closest earlier day that has rates, at most 7 days back). Cached."""
         day = _as_date(day)
-        if day in self._rates_cache:
-            return self._rates_cache[day]
+        oldest = day - dt.timedelta(days=FALLBACK_DAYS)
+        cached = self._rates_cache.get(day)
+        if cached is not None:
+            return cached[1]
 
         tried = []
         for back in range(FALLBACK_DAYS + 1):
             current = day - dt.timedelta(days=back)
-            if current in self._rates_cache:
-                rates = self._rates_cache[current]
+            cached = self._rates_cache.get(current)
+            if cached is not None and cached[0] >= oldest:  # (source date, rates)
+                source, rates = cached
                 break
+            if cached is not None:  # its rates are too old for `day`; nothing more to find
+                raise ApiError(404, f"no rates for {day} or the {FALLBACK_DAYS} days before")
             try:
                 rates = self.get_json("/rates", {"date": current.isoformat()})["rates"]
             except ApiError as err:
@@ -97,13 +102,14 @@ class ApiClient:
                     raise
                 tried.append(current)
                 continue
-            self._rates_cache[current] = rates
+            source = current
+            self._rates_cache[current] = (source, rates)
             break
         else:
             raise ApiError(404, f"no rates for {day} or the {FALLBACK_DAYS} days before")
 
         for d in tried:  # days without rates resolve to the same fallback rates
-            self._rates_cache[d] = rates
+            self._rates_cache[d] = (source, rates)
         return rates
 
     def get_rate(self, day: dt.date, currency: str) -> float:

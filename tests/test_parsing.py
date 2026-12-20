@@ -128,3 +128,9 @@ def test_weight_invalid(raw):
 ])
 def test_phone(raw, expected):
     assert normalize_phone(raw) == expected
+
+
+@pytest.mark.parametrize("raw", ["٣٤", "１２.５０"])
+def test_amount_rejects_non_ascii_digits(raw):
+    with pytest.raises(ValueError):
+        parse_amount(raw)

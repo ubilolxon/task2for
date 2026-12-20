@@ -58,3 +58,11 @@ def test_delivery_metrics():
         assert m.iloc[i].delivered_at is None
         assert m.iloc[i].transit_hours is None
         assert m.iloc[i].on_time is None
+
+
+def test_non_string_fields_are_bad_lines(tmp_path):
+    (tmp_path / "a.jsonl").write_text(
+        '{"event_id": ["x"], "shipment_id": "S", "type": "delivered", "ts": "2026-11-11T04:16:56Z"}\n'
+        '{"event_id": "E1", "shipment_id": 5, "type": "delivered", "ts": "2026-11-11T04:16:56Z"}\n')
+    events, stats = read_events(tmp_path)
+    assert stats["bad_lines"] == 2 and events.empty

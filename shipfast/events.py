@@ -13,7 +13,8 @@ METRIC_COLUMNS = ["shipment_id", "delivered_at", "transit_hours", "on_time"]
 
 
 def _is_blank(value) -> bool:
-    return value is None or (isinstance(value, str) and value.strip() == "")
+    """Missing, not a string, or only whitespace."""
+    return not isinstance(value, str) or value.strip() == ""
 
 
 def _parse_line(line: str) -> dict | None:
